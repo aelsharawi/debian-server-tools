@@ -5,18 +5,14 @@
 # Initialization script: https://github.com/szepeviktor/debian-server-tools/raw/master/upcloud-init.sh
 # Follow log: tail -f /var/log/upcloud_userdata.log
 
-# http://deb.debian.org/debian/pool/contrib/g/geoip-database-contrib/
-GEOIP_VERSION="1.19"
-
 export LC_ALL="C"
 export DEBIAN_FRONTEND="noninteractive"
 
 Auto_country() {
     apt-get clean
-    apt-get update
-    apt-get install -qq geoip-bin netselect-apt
-    wget -nv "http://deb.debian.org/debian/pool/contrib/g/geoip-database-contrib/geoip-database-contrib_${GEOIP_VERSION}_all.deb"
-    dpkg -i geoip-database-contrib_*_all.deb
+    apt-get update || return 1
+    apt-get install -qq geoip-bin geoip-database netselect-apt || return 1
+    test -s /usr/share/GeoIP/GeoIP.dat || return 1
 
     IP="$(ifconfig|sed -n -e '0,/^\s*inet \(addr:\)\?\([0-9\.]\+\)\b.*$/s//\2/p')"
     test -n "$IP"
@@ -25,7 +21,7 @@ Auto_country() {
     netselect-apt -c "$COUNTRY" stable
     MIRROR="$(sed -ne '0,/^deb \(http\S\+\) .*$/s//\1/p' sources.list)"
     test -n "$MIRROR"
-    rm -f geoip-database-contrib_*_all.deb sources.list
+    rm -f sources.list
 
     wget -nv -O- "https://github.com/szepeviktor/debian-server-tools/raw/master/package/apt-sources/sources.list" \
         | sed -e "s|@@MIRROR@@|${MIRROR}|" > /etc/apt/sources.list
